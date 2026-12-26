@@ -8,6 +8,7 @@ import { type ExecutionContext, Hono } from "hono";
 import { basicAuth } from "hono/basic-auth";
 import { cors } from "hono/cors";
 import { z } from "zod";
+import { AuthError, create1017Key } from "../vendor/1017k/1017k.js";
 import { readOnlyMiddleware } from "./foundation/middlewares/readonly";
 import { settings } from "./foundation/settings";
 import { CopyObject } from "./modules/buckets/copyObject";
@@ -51,7 +52,7 @@ export function R2Explorer(config?: R2ExplorerConfig) {
 		},
 	};
 
-	if (config.basicAuth) {
+	if (!config.auth1017k && config.basicAuth) {
 		openapiSchema["security"] = [
 			{
 				basicAuth: [],
@@ -64,6 +65,59 @@ export function R2Explorer(config?: R2ExplorerConfig) {
 		c.set("config", config);
 		await next();
 	});
+
+	if (config.auth1017k) {
+		app.use("*", async (c, next) => {
+			const request = c.req.raw;
+			const path = new URL(request.url).pathname;
+			// Public share links retain their existing password and expiry checks.
+			if (path.startsWith("/share/")) return next();
+
+			let key: ReturnType<typeof create1017Key>;
+			try {
+				key = create1017Key(
+					c.env as unknown as Parameters<typeof create1017Key>[0],
+				);
+			} catch {
+				return c.json({ error: "Authentication unavailable" }, 503, {
+					"Cache-Control": "no-store",
+				});
+			}
+			const auth = await key.handle(request);
+			if (auth) return auth;
+			if (path === "/signed-out" && request.method === "GET") {
+				return c.html(
+					'<!doctype html><html lang="en"><meta charset="utf-8"><title>R2-Explorer</title><h1>Signed out</h1><a href="/auth/login">Sign in with 1017K</a></html>',
+					200,
+					{ "Cache-Control": "no-store" },
+				);
+			}
+			const isApi = path === "/api" || path.startsWith("/api/");
+			const guard = await key.requireUser(request, {
+				mode: isApi ? "api" : "page",
+				role: "admin",
+			});
+			if (!guard.ok) return guard.response;
+			if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) {
+				if (!(await key.verifyCsrf(request))) {
+					return key.errorResponse(new AuthError("forbidden"));
+				}
+			}
+			if (!isApi && ["GET", "HEAD"].includes(request.method)) {
+				const response = await c.env.ASSETS.fetch(request);
+				const headers = new Headers(response.headers);
+				headers.set("Cache-Control", "private, no-store");
+				return new Response(response.body, {
+					status: response.status,
+					headers,
+				});
+			}
+			c.set("authentication_type", "1017k");
+			c.set("authentication_username", guard.user.username);
+			await next();
+			c.header("Cache-Control", "private, no-store");
+		});
+	}
 
 	const openapi = fromHono(app, {
 		schema: openapiSchema,
@@ -79,7 +133,7 @@ export function R2Explorer(config?: R2ExplorerConfig) {
 		app.use("/api/*", readOnlyMiddleware);
 	}
 
-	if (config.cfAccessTeamName) {
+	if (!config.auth1017k && config.cfAccessTeamName) {
 		app.use("/api/*", cloudflareAccess(config.cfAccessTeamName));
 		app.use("/api/*", async (c, next) => {
 			c.set("authentication_type", "cloudflare-access");
@@ -88,7 +142,7 @@ export function R2Explorer(config?: R2ExplorerConfig) {
 		});
 	}
 
-	if (config.basicAuth) {
+	if (!config.auth1017k && config.basicAuth) {
 		openapi.registry.registerComponent("securitySchemes", "basicAuth", {
 			type: "http",
 			scheme: "basic",

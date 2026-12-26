@@ -12,6 +12,39 @@ if (process.env.NODE_ENV === "development") {
 	url = process.env.VUE_APP_SERVER_URL || "http://localhost:8787";
 }
 const api = axios.create({ baseURL: `${url}/api` });
+let passportEnabled = false;
+
+export function enablePassport() {
+	passportEnabled = true;
+	delete api.defaults.headers.common.Authorization;
+	localStorage.removeItem("r2_explorer_session_token");
+	sessionStorage.removeItem("r2_explorer_session_token");
+}
+
+export async function passportCsrf() {
+	const { data } = await axios.get("/auth/csrf");
+	return data.data.csrfToken;
+}
+
+api.interceptors.request.use(async (config) => {
+	if (passportEnabled && !["get", "head", "options"].includes(config.method)) {
+		config.headers.set("X-CSRF-Token", await passportCsrf());
+	}
+	return config;
+});
+
+api.interceptors.response.use(undefined, (error) => {
+	if (
+		passportEnabled &&
+		error.response?.status === 401 &&
+		error.response?.data?.error?.code === "unauthenticated"
+	) {
+		window.location.assign(
+			`/auth/login?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`,
+		);
+	}
+	return Promise.reject(error);
+});
 
 export default boot(({ app }) => {
 	// for use inside Vue files (Options API) through this.$axios and this.$api

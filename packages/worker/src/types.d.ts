@@ -12,6 +12,7 @@ export type BucketConfig = {
 
 export type R2ExplorerConfig = {
 	readonly?: boolean;
+	auth1017k?: boolean;
 	cors?: boolean;
 	cfAccessTeamName?: string;
 	dashboardUrl?: string;

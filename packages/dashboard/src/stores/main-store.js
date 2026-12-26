@@ -1,4 +1,4 @@
-import { api } from "boot/axios";
+import { api, enablePassport } from "boot/axios";
 import { defineStore } from "pinia";
 
 export const useMainStore = defineStore("main", {
@@ -33,6 +33,7 @@ export const useMainStore = defineStore("main", {
 				this.apiReadonly = response.data.config.readonly;
 				this.config = response.data.config;
 				this.auth = response.data.auth;
+				if (this.auth?.type === "1017k") enablePassport();
 				this.version = response.data.version;
 				this.showHiddenFiles = response.data.config.showHiddenFiles;
 				this.buckets = response.data.buckets;
