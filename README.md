@@ -1,139 +1,213 @@
 <div align="center">
-  <a href="https://r2explorer.com/">
-    <img src="https://raw.githubusercontent.com/G4brym/R2-explorer/refs/heads/main/packages/docs/public/assets/r2-explorer-logo.png" width="500" height="auto" alt="R2-Explorer"/>
-  </a>
+  <img src="packages/docs/public/assets/r2-explorer-logo.png" width="400" alt="R2-Explorer" />
+  <h1>R2-Explorer</h1>
+  <p>基于 Cloudflare R2、Workers 和 1017K 统一通行证的自托管文件管理器。</p>
+  <a href="https://github.com/how2pl4y/R2-Explorer/actions/workflows/deploy.yml"><img src="https://github.com/how2pl4y/R2-Explorer/actions/workflows/deploy.yml/badge.svg" alt="Deploy" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green" alt="MIT License" /></a>
 </div>
 
-<p align="center">
-    <em>A Google Drive Interface for your Cloudflare R2 Buckets!</em>
-</p>
+## 项目简介
 
-<p align="center">
-    <a href="https://github.com/G4brym/R2-Explorer/commits/main" target="_blank">
-      <img src="https://img.shields.io/github/commit-activity/m/G4brym/R2-Explorer?label=Commits&style=social" alt="R2-Explorer Commits">
-    </a>
-    <a href="https://github.com/G4brym/R2-Explorer/issues" target="_blank">
-      <img src="https://img.shields.io/github/issues/G4brym/R2-Explorer?style=social" alt="Issues">
-    </a>
-    <a href="https://github.com/G4brym/R2-Explorer/blob/main/LICENSE" target="_blank">
-      <img src="https://img.shields.io/badge/license-MIT-brightgreen.svg?style=social" alt="Software License">
-    </a>
-</p>
+本项目基于 [G4brym/R2-Explorer](https://github.com/G4brym/R2-Explorer) 开发，提供类似网盘的界面，用于浏览和管理 Cloudflare R2 对象存储。前端采用 Vue 3 和 Quasar，后端运行在 Cloudflare Workers 上，通过 R2 绑定直接访问存储数据。
 
-# R2-Explorer
+本分支接入 [1017K 统一通行证](https://github.com/how2pl4y/1017-key)，使用应用级角色控制访问，并通过 GitHub Actions 构建和部署仓库中的代码。
 
-R2-Explorer brings a familiar Google Drive-like interface to your Cloudflare R2 storage buckets, making file management simple and intuitive.
+## 主要功能
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/cloudflare/templates/tree/main/r2-explorer-template)
+- **统一身份认证** — 1017K 登录、应用授权、账号管理和退出登录。
+- **多存储桶管理** — 切换 R2 存储桶，浏览、创建、上传、删除、移动和复制文件。
+- **文件预览与编辑** — 支持图片、PDF、文本、Markdown、CSV 等文件类型及对象元数据编辑。
+- **大文件上传** — 支持拖拽文件和文件夹上传，以及分片上传。
+- **公开分享** — 生成文件分享链接，可设置密码、有效期和下载次数限制。
+- **邮件接收** — 配合 Cloudflare Email Routing 接收邮件，在界面中查看邮件及附件。
+- **只读模式** — 通过配置限制管理 API 的写入操作。
 
-## Quick Links
+## 认证与授权
 
-- 📚 **Documentation**: [r2explorer.com](https://r2explorer.com)
-- 🎮 **Live Demo**: [demo.r2explorer.com](https://demo.r2explorer.com)
-- 💻 **Source Code**: [github.com/G4brym/R2-Explorer](https://github.com/G4brym/R2-Explorer)
+R2-Explorer 通过 1017K 服务绑定验证登录会话，访问管理界面和业务 API 需要获得此应用的 `admin` 角色。
 
-Available in multiple languages:
-[English](https://r2explorer.com) |
-[Español](https://r2explorer-com.translate.goog/?_x_tr_sl=en&_x_tr_tl=es) |
-[Português](https://r2explorer-com.translate.goog/?_x_tr_sl=en&_x_tr_tl=pt-PT) |
-[Français](https://r2explorer-com.translate.goog/?_x_tr_sl=en&_x_tr_tl=fr)
+| 访问场景 | 权限要求 |
+| --- | --- |
+| 管理界面、文件列表和下载 | 已登录且应用角色为 `admin` |
+| 上传、编辑、删除、移动、元数据和分享管理 | `admin`、通过 CSRF 校验，且允许写入 |
+| 公开分享链接 | 依据链接自身的密码、有效期和下载次数限制 |
+| Cloudflare Email Routing 入站邮件 | 使用平台邮件路由和 Worker 的邮件处理逻辑 |
 
-## Overview
+应用采用共享工作区设计。授予 `admin` 即可管理此 Worker 绑定的全部存储桶，请根据实际需要授权。
 
-R2-Explorer transforms your Cloudflare R2 storage experience with a modern, user-friendly interface. It provides powerful file management capabilities while maintaining enterprise-grade security through Cloudflare's infrastructure.
+### 授权账户
 
-## Key Features
+1. 登录 [1017K 服务管理](https://key.10171017.xyz/account/admin)。
+2. 在服务列表中找到 **R2-Explorer**（应用 ID 为 `r2-explorer`）。
+3. 为指定的 1017K 用户授予应用角色 `admin`。
+4. 确认应用处于启用状态。
 
-- **🔒 Security**
-  - Basic Authentication support
-  - Cloudflare Access integration
-  - Self-hosted on your Cloudflare account
+访问应用域名会自动引导到 1017K。登录后，可从顶部账号菜单进入账号管理或退出当前应用。
 
-- **📁 File Management**
-  - Drag-and-drop file upload
-  - Folder creation and organization
-  - Multi-part upload for large files
-  - Right-click context menu for advanced options
-  - HTTP/Custom metadata editing
-  - **Sharable Links** - Create secure, public URLs for files with optional password protection, expiration times, and download limits
+## 部署
 
-- **👀 File Handling**
-  - In-browser file preview
-    - PDF documents
-    - Images
-    - Text files
-    - Markdown
-    - CSV
-    - Logpush files
-  - In-browser file editing
-  - Folder upload support
+本项目采用 GitHub Actions 部署至 Cloudflare Workers。工作流会读取仓库配置，构建 Dashboard 静态资源，并通过 Wrangler 发布 Worker。
 
-- **📧 Email Integration**
-  - Receive and process emails via Cloudflare Email Routing
-  - View email attachments directly in the interface
+### 1. 准备 Cloudflare 资源
 
-## Installation Methods
+- 创建或确认已有的 R2 存储桶。
+- 准备 Worker 名称及应用使用的 HTTPS 自定义域名。
+- 确认同一 Cloudflare 账户中的 1017K Worker（`1017-key`）提供 `AuthService` 命名入口。
+- 如果使用邮件功能，在 Cloudflare Email Routing 中将邮件路由到此 Worker。
 
-Choose the method that best suits your needs:
+### 2. 配置 GitHub Actions Variables
 
-1. **GitHub Action (Recommended)**
+打开仓库的 **Settings → Secrets and variables → Actions → Variables**，根据实际部署设置以下仓库变量。
 
-   [Follow the guide here](https://r2explorer.com/getting-started/creating-a-new-project/#1st-method-github-action-recommended)
+| 变量名 | 说明 | 示例 |
+| --- | --- | --- |
+| `R2EXPLORER_WORKER_NAME` | Cloudflare Worker 名称 | `r2-explorer` |
+| `R2EXPLORER_DOMAIN` | 自定义域名，填写主机名 | `pan.example.com` |
+| `R2EXPLORER_BUCKETS` | R2 绑定别名与实际桶名 | 见下方示例 |
+| `R2EXPLORER_CONFIG` | JavaScript 对象形式的应用配置 | 见下方示例 |
 
-2. **Cloudflare CLI**
+`R2EXPLORER_BUCKETS` 每行填写一个绑定，格式为 `别名:存储桶名称[:管辖区域]`。
 
-   [Follow the guide here](https://r2explorer.com/getting-started/creating-a-new-project/#2nd-method-create-cloudflare)
+```text
+files:example-files
+mail:example-mail
+```
 
-3. **Template Repository**
+`R2EXPLORER_CONFIG` 示例。
 
-   [Use our template here](https://github.com/G4brym/R2-Explorer/tree/main/template)
+```js
+{
+  readonly: false,
+  emailRouting: {
+    targetBucket: "mail"
+  },
+  showHiddenFiles: false
+}
+```
 
-For detailed instructions on maintaining and updating your installation, visit our [update guide](https://r2explorer.com/getting-started/updating-your-project/).
+- `readonly` 默认启用，设置为 `false` 允许管理 API 执行写入。
+- `emailRouting.targetBucket` 使用上方定义的绑定别名。
+- `showHiddenFiles` 控制是否显示隐藏文件。
+- 应用认证开关 `auth1017k: true` 由部署脚本自动设置。配置中应移除旧的 `basicAuth` 和 `cfAccessTeamName` 字段。
 
-## Roadmap
+现有部署升级时，继续使用对应的 Worker 名称、域名、R2 绑定和邮件配置，以保持原有数据及服务地址。
 
-We're actively working on these exciting features:
+### 3. 配置 GitHub Actions Secrets
 
-- **File Management**
-  - Support for bucket names with spaces
-  - File search functionality
-  - Folder renaming capability
-  - Image thumbnails generation
+在 **Settings → Secrets and variables → Actions → Secrets** 中设置仓库 Secrets。
 
-- **AI Integration**
-  - Object detection using workers-ai
+| Secret | 用途 |
+| --- | --- |
+| `CF_API_TOKEN` | 用于 Wrangler 部署 Worker 的 Cloudflare API Token |
+| `CLOUDFLARE_ACCOUNT_ID` | 目标 Cloudflare 账户 ID |
 
-- **User Experience**
-  - Enhanced timestamp tooltips
-  - Email response capabilities
-  - Advanced file type-specific editing
+实际凭证通过 GitHub Secrets 注入工作流。
 
-## Known Issues
+### 4. 登记 1017K 应用并配置运行时 Secrets
 
-- When using basic authentication, email inline images and assets don't load properly
-- Additional issues can be found and reported on our [GitHub Issues](https://github.com/G4brym/R2-Explorer/issues) page
+在 1017K 服务管理中登记应用，并使应用主页及回调地址与实际部署域名对应。
 
-## Contributing
+| 登记项目 | 值 |
+| --- | --- |
+| 应用 ID | `r2-explorer` |
+| 显示名称 | R2-Explorer |
+| 应用主页 | `https://<应用域名>/` |
+| 回调地址 | `https://<应用域名>/auth/callback` |
 
-We welcome contributions! Whether it's bug fixes, new features, or documentation improvements, please feel free to:
+应用密钥由认证中心生成或由管理员提供，业务 Worker 中配置同一密钥。事务密钥独立生成。
 
-1. Fork the repository
-2. Create a feature branch
-3. Submit a Pull Request
+在 Cloudflare 对应 Worker 的 **Settings → Variables and Secrets** 中管理以下运行时 Secrets。
 
-## Support
+| Secret | 用途 |
+| --- | --- |
+| `APP_SECRET` | 与 1017K 应用登记匹配的应用密钥 |
+| `TX_SECRET` | 认证事务加密及 CSRF 校验密钥 |
 
-- 📚 Documentation: [r2explorer.com](https://r2explorer.com)
-- 🐛 Issue Tracker: [GitHub Issues](https://github.com/G4brym/R2-Explorer/issues)
+两个密钥均使用独立的 32 字节随机值，以无填充 Base64URL 编码。实际值应通过受控渠道交付并保存于 Worker Secret。
 
-## License
+生成的 Wrangler 配置自动包含下列认证绑定与变量。
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+| 配置 | 值 |
+| --- | --- |
+| `APP_ID` | `r2-explorer` |
+| `APP_ORIGIN` | `https://` + `R2EXPLORER_DOMAIN` |
+| `AUTH_ORIGIN` | `https://key.10171017.xyz` |
+| `AUTH` | `1017-key` Worker 的 `AuthService` |
+| `ASSETS` | 构建后的 Dashboard 静态资源 |
 
-### 1017K deployment
+认证中心地址和服务名称由 [prepareDeploy.js](packages/github-action/prepareDeploy.js) 维护。新建不同 1017K 实例时，请按实际中心地址和服务名称调整脚本。
 
-The fork's GitHub deployment builds the checked-out dashboard and Worker source. It uses the existing worker, domain, bucket and email configuration variables with the legacy login fields removed. The generated configuration binds the 1017K authentication service and requires the runtime secrets APP_SECRET and TX_SECRET.
+### 5. 构建与发布
 
-The application role `admin` grants the existing shared workspace's full file, metadata, email and share management access (subject to the configured read-only mode). Requests without that role cannot access the workspace or its APIs. Public share URLs continue to use their existing share checks, and incoming email routing is independent of browser sessions.
+前往 [GitHub Actions 的 Deploy 工作流](https://github.com/how2pl4y/R2-Explorer/actions/workflows/deploy.yml)，点击 **Run workflow**，选择 `main` 分支并运行。
 
-The vendored 1017K v1 SDK comes from 1017-key commit ffd301478293ad9a5b1cc0cd2bb06150c8d47354.
+此后，代码推送到 `main` 会触发自动构建和部署。构建步骤如下。
+
+1. 读取 GitHub Variables 并生成 Worker 入口及 Wrangler 配置。
+2. 安装 pnpm 和锁定的工作区依赖。
+3. 构建 Dashboard 前端。
+4. 使用 GitHub Secrets 通过 Wrangler 部署 Worker。
+
+部署工作流位于 [.github/workflows/deploy.yml](.github/workflows/deploy.yml)。本仓库的上游 npm 发布工作流 `publish.yml` 已在 GitHub Actions 中禁用。
+
+## 维护与升级
+
+- 更新代码时创建功能分支，通过 Pull Request 合并至 `main`。
+- 在 [GitHub Actions](https://github.com/how2pl4y/R2-Explorer/actions) 查看构建和部署记录。
+- 变更存储桶或域名时，同步修改对应 GitHub Variables；域名变更还需同步更新 1017K 应用登记。
+- 新增账户或撤销应用权限时，在 1017K 服务管理中操作。
+- 轮换 `APP_SECRET` 时同步更新认证中心和 Cloudflare Worker；`TX_SECRET` 由业务 Worker 管理。
+- 保留原有 R2 桶及其中的对象、邮件和分享元数据。邮件存储在 `.r2-explorer/emails/`，分享元数据存储在 `.r2-explorer/sharable-links/`。
+
+### 常见问题
+
+| 现象 | 检查位置 |
+| --- | --- |
+| 网页跳转到 1017K 或 API 返回 401 | 登录状态、会话是否过期 |
+| API 返回 403 | 账户是否获得 `admin` 角色、写入请求是否通过 CSRF 校验 |
+| 认证请求返回 503 | 1017K 服务状态、AUTH 绑定、应用密钥及域名配置 |
+| 无法上传或删除文件 | 应用角色、`readonly` 配置、R2 绑定 |
+| 看不到存储桶 | GitHub 变量 `R2EXPLORER_BUCKETS` 和 Cloudflare Worker 绑定 |
+| 邮件未显示 | Email Routing 规则和 `emailRouting.targetBucket` |
+| GitHub Actions 部署失败 | Deploy 工作流日志、GitHub Variables 和部署 Secrets |
+
+## 本地开发
+
+需要 Node.js 22 或更高版本和 pnpm 11。完整构建脚本使用 POSIX shell 命令，Windows 环境建议在 WSL 中运行。
+
+```bash
+git clone https://github.com/how2pl4y/R2-Explorer.git
+cd R2-Explorer
+pnpm install --frozen-lockfile
+pnpm build
+pnpm test
+```
+
+常用命令。
+
+| 命令 | 用途 |
+| --- | --- |
+| `pnpm lint` | 检查代码格式及质量 |
+| `pnpm build-dashboard` | 构建 Dashboard |
+| `pnpm build-worker` | 构建 Worker 软件包 |
+| `pnpm test` | 执行 Worker 与 Dashboard 测试 |
+| `pnpm exec playwright install chromium` | 安装端到端测试浏览器 |
+| `pnpm test:e2e` | 执行浏览器端到端测试 |
+
+### 项目结构
+
+```text
+.github/workflows/        GitHub Actions 构建、测试和部署
+packages/dashboard/      Vue 3 + Quasar 文件管理界面
+packages/worker/src/     Hono Worker API、认证中间件和邮件处理
+packages/worker/vendor/  1017K 服务端 SDK
+packages/github-action/  部署配置及入口生成脚本
+packages/docs/           上游项目文档
+template/                上游 Worker 项目模板
+```
+
+## 许可证与致谢
+
+本项目基于 [G4brym/R2-Explorer](https://github.com/G4brym/R2-Explorer) 修改，遵循 [MIT License](LICENSE)。1017K SDK 来自 [1017-key](https://github.com/how2pl4y/1017-key) 提交 `ffd301478293ad9a5b1cc0cd2bb06150c8d47354`，其许可证位于 [packages/worker/vendor/1017k/LICENSE](packages/worker/vendor/1017k/LICENSE)。
+
+相关资源：[R2-Explorer 上游文档](https://r2explorer.com/) · [问题反馈](https://github.com/how2pl4y/R2-Explorer/issues)
