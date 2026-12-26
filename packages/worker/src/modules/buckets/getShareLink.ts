@@ -51,7 +51,7 @@ export class GetShareLink extends OpenAPIRoute {
 			if (key === "ASSETS") continue;
 
 			const currentBucket = c.env[key] as R2Bucket;
-			if (!currentBucket.get || typeof currentBucket.get !== "function") {
+			if (currentBucket?.constructor.name !== "R2Bucket") {
 				continue;
 			}
 

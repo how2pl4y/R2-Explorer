@@ -129,3 +129,11 @@ We welcome contributions! Whether it's bug fixes, new features, or documentation
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+### 1017K deployment
+
+The fork's GitHub deployment builds the checked-out dashboard and Worker source. It uses the existing worker, domain, bucket and email configuration variables with the legacy login fields removed. The generated configuration binds the 1017K authentication service and requires the runtime secrets APP_SECRET and TX_SECRET.
+
+The application role `admin` grants the existing shared workspace's full file, metadata, email and share management access (subject to the configured read-only mode). Requests without that role cannot access the workspace or its APIs. Public share URLs continue to use their existing share checks, and incoming email routing is independent of browser sessions.
+
+The vendored 1017K v1 SDK comes from 1017-key commit ffd301478293ad9a5b1cc0cd2bb06150c8d47354.
