@@ -14,6 +14,32 @@ export const useMainStore = defineStore("main", {
 		buckets: [],
 	}),
 	getters: {
+		canWrite() {
+			return !this.apiReadonly && this.hasPermission("files.write");
+		},
+		canDelete() {
+			return !this.apiReadonly && this.hasPermission("files.delete");
+		},
+		canMetadata() {
+			return !this.apiReadonly && this.hasPermission("files.metadata");
+		},
+		canShare() {
+			return !this.apiReadonly && this.hasPermission("files.share");
+		},
+		canManageShares() {
+			return (
+				this.auth?.type !== "1017k" ||
+				(this.auth.role === "admin" && this.hasPermission("shares.manage"))
+			);
+		},
+		canRevokeShares() {
+			return !this.apiReadonly && this.canManageShares;
+		},
+		hasPermission() {
+			return (permission) =>
+				this.auth?.type !== "1017k" ||
+				(this.auth.permissions ?? []).includes(permission);
+		},
 		serverUrl() {
 			if (process.env.NODE_ENV === "development") {
 				return process.env.VUE_APP_SERVER_URL || "http://localhost:8787";

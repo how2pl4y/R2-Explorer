@@ -1,5 +1,6 @@
 import { OpenAPIRoute } from "chanfana";
 import { z } from "zod";
+import { protectShareMetadata } from "../../../foundation/permissions";
 import type { AppContext } from "../../../types";
 
 export class CompleteUpload extends OpenAPIRoute {
@@ -50,6 +51,7 @@ export class CompleteUpload extends OpenAPIRoute {
 		const key = decodeURIComponent(escape(atob(data.body.key)));
 		const parts = data.body.parts as R2UploadedPart[];
 
+		protectShareMetadata(c, key);
 		const multipartUpload = await bucket.resumeMultipartUpload(key, uploadId);
 
 		try {

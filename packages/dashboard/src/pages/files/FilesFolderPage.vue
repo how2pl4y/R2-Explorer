@@ -25,6 +25,7 @@
           dense
           icon="link"
           color="primary"
+          v-if="mainStore.canManageShares"
           label="Manage Shares"
           @click="$refs.shareFile.openManageShares()"
         >

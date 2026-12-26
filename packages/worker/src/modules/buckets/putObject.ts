@@ -1,6 +1,7 @@
 import { OpenAPIRoute } from "chanfana";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
+import { protectShareMetadata } from "../../foundation/permissions";
 import type { AppContext } from "../../types";
 
 export class PutObject extends OpenAPIRoute {
@@ -52,6 +53,7 @@ export class PutObject extends OpenAPIRoute {
 
 		const key = decodeURIComponent(escape(atob(data.query.key)));
 
+		protectShareMetadata(c, key);
 		let customMetadata = undefined;
 		if (data.query.customMetadata) {
 			try {

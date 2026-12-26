@@ -1,6 +1,7 @@
 import { OpenAPIRoute } from "chanfana";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
+import { protectShareMetadata } from "../../foundation/permissions";
 import type { AppContext } from "../../types";
 
 export class GetObject extends OpenAPIRoute {
@@ -47,7 +48,11 @@ export class GetObject extends OpenAPIRoute {
 			}
 		}
 
-		const object = await bucket.get(filePath);
+		protectShareMetadata(c, filePath);
+		const object =
+			c.req.method === "HEAD"
+				? await bucket.head(filePath)
+				: await bucket.get(filePath);
 
 		if (object === null) {
 			return Response.json({ msg: "Object Not Found" }, { status: 404 });
@@ -67,8 +72,11 @@ export class GetObject extends OpenAPIRoute {
 			`attachment; filename="${asciiFileName}"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
 		);
 
-		return new Response(object.body, {
-			headers,
-		});
+		return new Response(
+			c.req.method === "HEAD" ? null : (object as R2ObjectBody).body,
+			{
+				headers,
+			},
+		);
 	}
 }

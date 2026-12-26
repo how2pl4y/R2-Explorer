@@ -10,6 +10,12 @@
   <q-space />
   <q-btn-dropdown v-if="mainStore.auth?.type === '1017k'" flat dense icon="account_circle" :label="mainStore.auth.username">
     <q-list>
+      <q-item v-if="mainStore.auth.role">
+        <q-item-section>
+          <q-item-label>{{ mainStore.auth.role === 'admin' ? 'Administrator' : 'User' }}</q-item-label>
+          <q-item-label caption>{{ mainStore.auth.permissions?.join(', ') || 'No permissions' }}</q-item-label>
+        </q-item-section>
+      </q-item>
       <q-item clickable tag="a" href="/auth/account">
         <q-item-section>Manage account</q-item-section>
       </q-item>

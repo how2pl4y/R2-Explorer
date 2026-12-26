@@ -30,6 +30,8 @@ export class GetInfo extends OpenAPIRoute {
 				? {
 						type: c.get("authentication_type"),
 						username: c.get("authentication_username"),
+						role: c.get("authentication_role"),
+						permissions: c.get("authentication_permissions"),
 					}
 				: undefined,
 			buckets: buckets,

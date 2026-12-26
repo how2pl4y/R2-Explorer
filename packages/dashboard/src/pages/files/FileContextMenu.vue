@@ -6,17 +6,17 @@
     <q-item clickable v-close-popup @click="downloadObject" v-if="prop.row.type === 'file'">
       <q-item-section>Download</q-item-section>
     </q-item>
-    <q-item clickable v-close-popup @click="renameObject" v-if="prop.row.type === 'file'">
+    <q-item clickable v-close-popup @click="renameObject" v-if="mainStore.canWrite && mainStore.canDelete && prop.row.type === 'file'">
       <q-item-section>Rename</q-item-section>
     </q-item>
-    <q-item clickable v-close-popup @click="duplicateObject">
+    <q-item clickable v-close-popup @click="duplicateObject" v-if="mainStore.canWrite">
       <q-item-section>Duplicate</q-item-section>
     </q-item>
-    <q-item clickable v-close-popup @click="updateMetadataObject" v-if="prop.row.type === 'file'">
+    <q-item clickable v-close-popup @click="updateMetadataObject" v-if="mainStore.canMetadata && prop.row.type === 'file'">
       <q-item-section>Update Metadata</q-item-section>
     </q-item>
     <q-separator />
-    <q-item clickable v-close-popup @click="createShareLink" v-if="prop.row.type === 'file'">
+    <q-item clickable v-close-popup @click="createShareLink" v-if="mainStore.canShare && prop.row.type === 'file'">
       <q-item-section>
         <q-item-label>Create Share Link</q-item-label>
         <q-item-label caption>Public link with optional password</q-item-label>
@@ -35,7 +35,7 @@
       </q-item-section>
     </q-item>
     <q-separator />
-    <q-item clickable v-close-popup @click="deleteObject">
+    <q-item clickable v-close-popup @click="deleteObject" v-if="mainStore.canDelete">
       <q-item-section>Delete</q-item-section>
     </q-item>
   </q-list>

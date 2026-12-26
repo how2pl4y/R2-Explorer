@@ -1,6 +1,7 @@
 import { OpenAPIRoute } from "chanfana";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
+import { protectShareMetadata } from "../../foundation/permissions";
 import type { AppContext } from "../../types";
 
 export class CopyObject extends OpenAPIRoute {
@@ -44,6 +45,7 @@ export class CopyObject extends OpenAPIRoute {
 			escape(atob(data.body.destinationKey)),
 		);
 
+		protectShareMetadata(c, sourceKey, destinationKey);
 		const object = await bucket.get(sourceKey);
 
 		if (object === null) {

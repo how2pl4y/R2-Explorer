@@ -237,7 +237,9 @@ export default defineComponent({
 				type: "application/json",
 			});
 			try {
-				await apiHandler.uploadObjects(blob, indexKey, this.selectedBucket);
+				if (this.mainStore.canWrite) {
+					await apiHandler.uploadObjects(blob, indexKey, this.selectedBucket);
+				}
 			} catch (e) {}
 
 			return updatedIndex;

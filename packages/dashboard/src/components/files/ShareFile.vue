@@ -148,6 +148,7 @@
                 flat
                 round
                 dense
+                v-if="mainStore.canRevokeShares"
                 icon="delete"
                 color="red"
                 @click="deleteShare(props.row)"
@@ -165,6 +166,7 @@
 <script>
 import { useQuasar } from "quasar";
 import { apiHandler } from "src/appUtils";
+import { useMainStore } from "stores/main-store";
 import { defineComponent } from "vue";
 
 export default defineComponent({
@@ -353,6 +355,7 @@ export default defineComponent({
 	setup() {
 		return {
 			q: useQuasar(),
+			mainStore: useMainStore(),
 		};
 	},
 });

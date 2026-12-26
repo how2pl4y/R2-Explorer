@@ -1,6 +1,7 @@
 import { OpenAPIRoute } from "chanfana";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
+import { protectShareMetadata } from "../../foundation/permissions";
 import type { AppContext } from "../../types";
 
 export class MoveObject extends OpenAPIRoute {
@@ -40,6 +41,7 @@ export class MoveObject extends OpenAPIRoute {
 		const oldKey = decodeURIComponent(escape(atob(data.body.oldKey)));
 		const newKey = decodeURIComponent(escape(atob(data.body.newKey)));
 
+		protectShareMetadata(c, oldKey, newKey);
 		const object = await bucket.get(oldKey);
 
 		if (object === null) {

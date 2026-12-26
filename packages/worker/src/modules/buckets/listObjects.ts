@@ -1,6 +1,10 @@
 import { OpenAPIRoute } from "chanfana";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
+import {
+	isShareMetadata,
+	protectShareMetadata,
+} from "../../foundation/permissions";
 import type { AppContext } from "../../types";
 
 export class ListObjects extends OpenAPIRoute {
@@ -39,16 +43,27 @@ export class ListObjects extends OpenAPIRoute {
 			});
 		}
 
-		return await bucket.list({
+		const prefix = data.query.prefix
+			? decodeURIComponent(escape(atob(data.query.prefix)))
+			: undefined;
+		if (prefix) protectShareMetadata(c, prefix);
+		const result = await bucket.list({
 			limit: data.query.limit,
-			prefix: data.query.prefix
-				? decodeURIComponent(escape(atob(data.query.prefix)))
-				: undefined,
+			prefix,
 			cursor: data.query.cursor,
 			startAfter: data.query.startAfter,
 			delimiter: data.query.delimiter ? data.query.delimiter : "",
 			// @ts-ignore
 			include: data.query.include,
 		});
+		if (c.get("config").auth1017k) {
+			result.objects = result.objects.filter(
+				(object) => !isShareMetadata(object.key),
+			);
+			result.delimitedPrefixes = result.delimitedPrefixes.filter(
+				(prefix) => !isShareMetadata(prefix),
+			);
+		}
+		return result;
 	}
 }

@@ -1,6 +1,7 @@
 import { OpenAPIRoute } from "chanfana";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
+import { protectShareMetadata } from "../../foundation/permissions";
 import type { AppContext } from "../../types";
 
 export class PutMetadata extends OpenAPIRoute {
@@ -53,6 +54,7 @@ export class PutMetadata extends OpenAPIRoute {
 			}
 		}
 
+		protectShareMetadata(c, filePath);
 		const object = await bucket.get(filePath);
 
 		if (object === null) {

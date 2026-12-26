@@ -54,13 +54,13 @@ export default {
 	},
 	methods: {
 		openFilesUploader() {
-			this.$refs.filesUploader.click();
+			if (this.mainStore.canWrite) this.$refs.filesUploader.click();
 		},
 		openFoldersUploader() {
-			this.$refs.foldersUploader.click();
+			if (this.mainStore.canWrite) this.$refs.foldersUploader.click();
 		},
 		dragover(event) {
-			if (this.mainStore.apiReadonly || this.isHover === true) {
+			if (!this.mainStore.canWrite || this.isHover === true) {
 				return;
 			}
 
@@ -109,6 +109,7 @@ export default {
 			this.uploadFiles(folders);
 		},
 		async uploadFiles(folders) {
+			if (!this.mainStore.canWrite) return;
 			let totalFiles = 0;
 			let totalSize = 0;
 			const filenames = [];

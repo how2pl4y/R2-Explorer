@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { BUCKET, deleteObject, uploadFile } from "./helpers";
 
 test("1017K account menu clears legacy storage and signs out", async ({
 	page,
@@ -10,7 +11,19 @@ test("1017K account menu clears legacy storage and signs out", async ({
 	await page.route("**/api/server/config", async (route) => {
 		const response = await route.fetch();
 		const data = await response.json();
-		data.auth = { type: "1017k", username: "passport-admin" };
+		data.auth = {
+			type: "1017k",
+			username: "passport-admin",
+			role: "admin",
+			permissions: [
+				"files.read",
+				"files.write",
+				"files.delete",
+				"files.metadata",
+				"files.share",
+				"shares.manage",
+			],
+		};
 		await route.fulfill({ response, json: data });
 	});
 	await page.route("**/auth/csrf", (route) =>
@@ -33,4 +46,56 @@ test("1017K account menu clears legacy storage and signs out", async ({
 	).toBeNull();
 	await page.getByText("Sign out", { exact: true }).click();
 	await expect(page).toHaveURL(/\/signed-out$/);
+});
+
+test("1017K user sees only granted file actions", async ({ page, request }) => {
+	const filename = "passport-permissions.txt";
+	await uploadFile(request, filename, "permission test");
+	try {
+		await page.route("**/api/server/config", async (route) => {
+			const response = await route.fetch();
+			const data = await response.json();
+			data.auth = {
+				type: "1017k",
+				username: "passport-user",
+				role: "user",
+				permissions: ["files.read"],
+			};
+			await route.fulfill({ response, json: data });
+		});
+		await page.goto(`/${BUCKET}/files`);
+		await expect(
+			page.getByRole("cell", { name: filename, exact: true }),
+		).toBeVisible();
+		await expect(page.getByRole("button", { name: "Read only" })).toBeVisible();
+		await expect(
+			page.getByRole("button", { name: "New", exact: true }),
+		).toHaveCount(0);
+		await expect(
+			page.getByRole("button", { name: "Manage Shares" }),
+		).toHaveCount(0);
+		await page
+			.getByRole("cell", { name: filename, exact: true })
+			.click({ button: "right" });
+		const menu = page.locator(".q-menu");
+		await expect(menu.getByText("Download")).toBeVisible();
+		for (const action of [
+			"Rename",
+			"Duplicate",
+			"Update Metadata",
+			"Create Share Link",
+			"Delete",
+		]) {
+			await expect(menu.getByText(action, { exact: true })).toHaveCount(0);
+		}
+		await menu.getByText("Open", { exact: true }).click();
+		await expect(
+			page.getByText("permission test", { exact: true }),
+		).toBeVisible();
+		await expect(
+			page.getByRole("button", { name: "edit", exact: true }),
+		).toHaveCount(0);
+	} finally {
+		await deleteObject(request, filename);
+	}
 });

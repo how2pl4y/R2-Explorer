@@ -10,6 +10,7 @@ import { cors } from "hono/cors";
 import { z } from "zod";
 import { AuthError, create1017Key } from "../vendor/1017k/1017k.js";
 import { readOnlyMiddleware } from "./foundation/middlewares/readonly";
+import { withPermissions } from "./foundation/permissions";
 import { settings } from "./foundation/settings";
 import { CopyObject } from "./modules/buckets/copyObject";
 import { CreateFolder } from "./modules/buckets/createFolder";
@@ -95,9 +96,14 @@ export function R2Explorer(config?: R2ExplorerConfig) {
 			const isApi = path === "/api" || path.startsWith("/api/");
 			const guard = await key.requireUser(request, {
 				mode: isApi ? "api" : "page",
-				role: "admin",
 			});
 			if (!guard.ok) return guard.response;
+			if (
+				!["admin", "user"].includes(guard.user.role) ||
+				!key.hasPermission(guard.user, "files.read")
+			) {
+				return key.errorResponse(new AuthError("forbidden"));
+			}
 			if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) {
 				if (!(await key.verifyCsrf(request))) {
 					return key.errorResponse(new AuthError("forbidden"));
@@ -114,6 +120,8 @@ export function R2Explorer(config?: R2ExplorerConfig) {
 			}
 			c.set("authentication_type", "1017k");
 			c.set("authentication_username", guard.user.username);
+			c.set("authentication_role", guard.user.role);
+			c.set("authentication_permissions", guard.user.permissions);
 			await next();
 			c.header("Cache-Control", "private, no-store");
 		});
@@ -175,27 +183,63 @@ export function R2Explorer(config?: R2ExplorerConfig) {
 	openapi.get("/api/server/config", GetInfo);
 
 	openapi.get("/api/buckets/:bucket", ListObjects);
-	openapi.post("/api/buckets/:bucket/move", MoveObject);
-	openapi.post("/api/buckets/:bucket/copy", CopyObject);
-	openapi.post("/api/buckets/:bucket/folder", CreateFolder);
-	openapi.post("/api/buckets/:bucket/upload", PutObject);
-	openapi.post("/api/buckets/:bucket/multipart/create", CreateUpload);
-	openapi.post("/api/buckets/:bucket/multipart/upload", PartUpload);
-	openapi.post("/api/buckets/:bucket/multipart/complete", CompleteUpload);
-	openapi.post("/api/buckets/:bucket/delete", DeleteObject);
+	openapi.post(
+		"/api/buckets/:bucket/move",
+		withPermissions(MoveObject, "files.write", "files.delete"),
+	);
+	openapi.post(
+		"/api/buckets/:bucket/copy",
+		withPermissions(CopyObject, "files.write"),
+	);
+	openapi.post(
+		"/api/buckets/:bucket/folder",
+		withPermissions(CreateFolder, "files.write"),
+	);
+	openapi.post(
+		"/api/buckets/:bucket/upload",
+		withPermissions(PutObject, "files.write"),
+	);
+	openapi.post(
+		"/api/buckets/:bucket/multipart/create",
+		withPermissions(CreateUpload, "files.write"),
+	);
+	openapi.post(
+		"/api/buckets/:bucket/multipart/upload",
+		withPermissions(PartUpload, "files.write"),
+	);
+	openapi.post(
+		"/api/buckets/:bucket/multipart/complete",
+		withPermissions(CompleteUpload, "files.write"),
+	);
+	openapi.post(
+		"/api/buckets/:bucket/delete",
+		withPermissions(DeleteObject, "files.delete"),
+	);
 	openapi.on("head", "/api/buckets/:bucket/:key", HeadObject);
 	openapi.get("/api/buckets/:bucket/:key/head", HeadObject); // There are some issues with calling the head method
 
 	// Share link routes
-	openapi.post("/api/buckets/:bucket/:key/share", CreateShareLink);
-	openapi.get("/api/buckets/:bucket/shares", ListShares);
-	openapi.delete("/api/buckets/:bucket/share/:shareId", DeleteShareLink);
+	openapi.post(
+		"/api/buckets/:bucket/:key/share",
+		withPermissions(CreateShareLink, "files.share"),
+	);
+	openapi.get(
+		"/api/buckets/:bucket/shares",
+		withPermissions(ListShares, "shares.manage"),
+	);
+	openapi.delete(
+		"/api/buckets/:bucket/share/:shareId",
+		withPermissions(DeleteShareLink, "shares.manage"),
+	);
 
 	// These object routes should be defined last
 	openapi.get("/api/buckets/:bucket/:key", GetObject);
-	openapi.post("/api/buckets/:bucket/:key", PutMetadata);
+	openapi.post(
+		"/api/buckets/:bucket/:key",
+		withPermissions(PutMetadata, "files.metadata"),
+	);
 
-	openapi.post("/api/emails/send", SendEmail);
+	openapi.post("/api/emails/send", withPermissions(SendEmail, "files.write"));
 
 	// Public share access (no authentication required)
 	openapi.get("/share/:shareId", GetShareLink);

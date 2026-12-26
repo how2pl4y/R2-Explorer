@@ -1,6 +1,7 @@
 import { OpenAPIRoute } from "chanfana";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
+import { protectShareMetadata } from "../../foundation/permissions";
 import type { AppContext, ShareMetadata } from "../../types";
 
 export class GetShareLink extends OpenAPIRoute {
@@ -112,6 +113,7 @@ export class GetShareLink extends OpenAPIRoute {
 		}
 
 		// Get the actual file before incrementing counter
+		protectShareMetadata(c, shareMetadata.key);
 		const file = await bucket.get(shareMetadata.key);
 
 		if (!file) {

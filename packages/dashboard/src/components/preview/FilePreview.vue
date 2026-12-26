@@ -14,7 +14,7 @@
           <q-btn icon="delete" label="Cancel" size="md" class="q-ml-md" color="red" dense @click="cancelEdit" />
           <q-btn icon="save" label="Save" size="md" class="q-ml-md" color="green" dense @click="saveEdit" />
         </template>
-        <template v-else>
+        <template v-else-if="mainStore.canWrite">
           <q-btn icon="edit" label="edit" size="md" class="q-ml-md" color="orange" dense @click="enableEdit" />
         </template>
 
@@ -140,6 +140,7 @@ import {
 	decode,
 } from "src/appUtils";
 import { parseMarkdown } from "src/parsers/markdown";
+import { useMainStore } from "stores/main-store";
 
 export default {
 	components: {
@@ -442,6 +443,7 @@ export default {
 	setup() {
 		return {
 			q: useQuasar(),
+			mainStore: useMainStore(),
 		};
 	},
 };

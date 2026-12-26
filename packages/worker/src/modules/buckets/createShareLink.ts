@@ -1,6 +1,7 @@
 import { OpenAPIRoute } from "chanfana";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
+import { protectShareMetadata } from "../../foundation/permissions";
 import type { AppContext, ShareMetadata } from "../../types";
 
 export class CreateShareLink extends OpenAPIRoute {
@@ -58,6 +59,7 @@ export class CreateShareLink extends OpenAPIRoute {
 
 		const key = decodeURIComponent(escape(atob(data.params.key)));
 
+		protectShareMetadata(c, key);
 		// Verify the file exists
 		const fileExists = await bucket.head(key);
 		if (!fileExists) {

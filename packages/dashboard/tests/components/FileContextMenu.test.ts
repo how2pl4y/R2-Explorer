@@ -34,6 +34,8 @@ describe("FileContextMenu", () => {
 			props: { prop: fileProp },
 			initialRoute: "/my-bucket/files",
 		});
+		useMainStore().apiReadonly = false;
+		await wrapper.vm.$nextTick();
 
 		const text = wrapper.text();
 		expect(text).toContain("Open");
@@ -49,6 +51,8 @@ describe("FileContextMenu", () => {
 			props: { prop: folderProp },
 			initialRoute: "/my-bucket/files",
 		});
+		useMainStore().apiReadonly = false;
+		await wrapper.vm.$nextTick();
 
 		const text = wrapper.text();
 		expect(text).toContain("Open");
@@ -106,6 +110,8 @@ describe("FileContextMenu", () => {
 			props: { prop: fileProp },
 			initialRoute: "/my-bucket/files",
 		});
+		useMainStore().apiReadonly = false;
+		await wrapper.vm.$nextTick();
 
 		const items = wrapper.findAllComponents({ name: "QItem" });
 		const deleteItem = items.find((i) => i.text().includes("Delete"));
