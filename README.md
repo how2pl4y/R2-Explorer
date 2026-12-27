@@ -24,36 +24,48 @@
 
 ## 认证与授权
 
-R2-Explorer 通过 1017K 服务绑定验证登录会话。支持普通用户 `user` 和应用管理员 `admin` 两种角色。每位账户的实际操作权限由 1017K 的应用权限列表决定，角色和权限均须显式填写。
+R2-Explorer 通过 1017K 服务绑定验证登录会话，使用中心的标准权限组 `admin`、`user` 和 `guest`。中心管理权限组的授予、变更和撤销，应用根据可信的 `user.role` 映射功能权限。标准组的详细应用权限字段留空即可。
 
-| 应用权限 | 可授予角色 | 允许操作 |
-| --- | --- | --- |
-| `files.read` | user / admin | 进入界面、列出存储桶及文件、预览和下载（必需） |
-| `files.write` | user / admin | 上传（包含分片上传）、创建文件与目录、复制、覆盖或编辑文件内容 |
-| `files.delete` | user / admin | 删除文件；移动或重命名还需要 `files.write` |
-| `files.metadata` | user / admin | 更新已有对象元数据、标记邮件已读或未读 |
-| `files.share` | user / admin | 创建公开分享链接 |
-| `shares.manage` | admin | 查看和撤销全部公开分享链接 |
+| 权限组 | 业务权限及访问范围 |
+| --- | --- |
+| `admin`（管理员） | 全部文件操作和管理全部公开分享链接 |
+| `user`（普通用户） | 浏览、下载、上传、创建、复制、修改、移动、删除文件及元数据，创建公开分享链接 |
+| `guest`（访客） | 访问公开分享链接及退出页面 |
+
+未登录、未获应用授权、撤权和未识别组均没有受保护工作区访问权限。应用内部权限矩阵如下。
+
+| 操作 / 路由 | 功能权限 | 允许组 | 业务限制 |
+| --- | --- | --- | --- |
+| 工作区页面、`GET /api/server/config`、桶列表、文件 GET/HEAD | `files.read` | `user` / `admin` | Worker 绑定的共享桶 |
+| 上传、目录、复制、分片上传、邮件发送 POST | `files.write` | `user` / `admin` | 绑定桶、CSRF、只读配置 |
+| 删除、移动、重命名 POST | `files.delete`（移动另需 `files.write`） | `user` / `admin` | 绑定桶、CSRF、只读配置 |
+| 对象元数据 POST | `files.metadata` | `user` / `admin` | 绑定桶、CSRF、只读配置 |
+| 创建分享 `POST /api/buckets/:bucket/:key/share` | `files.share` | `user` / `admin` | 目标对象、CSRF、只读配置 |
+| 查看 / 撤销全部分享（`GET /api/buckets/:bucket/shares`、`DELETE /api/buckets/:bucket/share/:shareId`） | `shares.manage` | `admin` | 绑定桶、撤销需 CSRF 并受只读配置限制 |
+| `GET /share/:shareId` | 公开 | 所有访问者 | 分享密码、有效期和下载次数限制 |
+| `GET /signed-out` | 公开 | 所有访问者 | 退出后登录入口 |
+| `/auth/*` | SDK 认证协议 | 随接口要求 | 会话、事务及 CSRF 由 SDK 验证 |
+| 入站邮件事件 | Email Routing | Cloudflare 邮件路由 | 配置中的目标桶 |
 
 所有写入请求仍须通过 CSRF 校验，而且全局 `readonly: true` 会禁止写入。公开分享链接继续依据链接自身的密码、有效期和下载次数限制；入站邮件继续由 Email Routing 处理。
 
-应用采用共享工作区设计，读取权限覆盖 Worker 绑定的全部存储桶。请按账户实际需要授予权限。
+应用采用共享工作区设计，授权用户的文件权限覆盖 Worker 绑定的全部存储桶，分享元数据通过专用接口管理。项目没有独立的业务账号或私有用户空间，不需要按用户名重新关联存量对象。
 
 ### 授权账户
 
 1. 登录 [1017K 服务管理](https://key.10171017.xyz/account/admin)。
 2. 找到 **R2-Explorer**（应用 ID 为 `r2-explorer`），确认应用处于启用状态。
-3. 打开「授予或更新用户权限」，输入已有用户名、应用角色和逗号分隔的应用权限。
+3. 打开「授予或更新用户权限」，输入已有用户名及应用权限组（界面字段可能显示为应用角色），详细应用权限留空。
 
-| 账户用途 | 应用角色 | 应用权限（复制填写） |
+| 账户用途 | 应用权限组 | 详细应用权限 |
 | --- | --- | --- |
-| 普通只读用户 | `user` | `files.read` |
-| 普通读写用户 | `user` | `files.read,files.write` |
-| 完整管理员 | `admin` | `files.read,files.write,files.delete,files.metadata,files.share,shares.manage` |
+| 普通用户 | `user` | 留空 |
+| 管理员 | `admin` | 留空 |
+| 访客 | `guest` | 留空 |
 
-权限字段使用英文逗号分隔，不加空格。保存后，1017K「应用授权」会展示所授予的权限；重新加载 R2-Explorer 即可看到相应功能。
+保存后，1017K「应用授权」展示所授予的权限组；重新加载 R2-Explorer 即可看到相应功能。撤权后，现有会话也会在下次受保护请求时重新校验。
 
-**从旧版升级：** 旧管理员的权限列表可能为空（显示「权限 · 无」）。请在部署新版前为已有管理员补充上述完整管理员权限，并按需为普通用户授权。没有 `files.read` 的账户将无法进入 R2-Explorer，包括 `admin` 角色。
+**从旧版升级：** 保留已有管理员的 `admin` 组，部署并验证新版后可清空旧详细权限。升级前核对旧普通用户的细粒度授权，标准 `user` 组具备全部日常文件操作权限。如有原先仅允许部分操作的用户，应先由管理员确认其新的组授权。全局只读模式仍适用于所有组。
 
 访问应用域名会自动引导到 1017K。登录后，可从顶部账号菜单进入账号管理或退出当前应用。
 
@@ -177,7 +189,7 @@ mail:example-mail
 | 现象 | 检查位置 |
 | --- | --- |
 | 网页跳转到 1017K 或 API 返回 401 | 登录状态、会话是否过期 |
-| API 返回 403 | 账户应用角色是否为 `admin` 或 `user`、是否具备相应权限、写入请求是否通过 CSRF 校验 |
+| API 返回 403 | 账户权限组是否允许对应操作、写入请求是否通过 CSRF 校验 |
 | 认证请求返回 503 | 1017K 服务状态、AUTH 绑定、应用密钥及域名配置 |
 | 无法上传或删除文件 | 应用角色、`readonly` 配置、R2 绑定 |
 | 看不到存储桶 | GitHub 变量 `R2EXPLORER_BUCKETS` 和 Cloudflare Worker 绑定 |

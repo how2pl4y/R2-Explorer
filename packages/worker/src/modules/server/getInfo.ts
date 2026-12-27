@@ -31,6 +31,7 @@ export class GetInfo extends OpenAPIRoute {
 						type: c.get("authentication_type"),
 						username: c.get("authentication_username"),
 						role: c.get("authentication_role"),
+						// Effective application permissions derived from the verified group.
 						permissions: c.get("authentication_permissions"),
 					}
 				: undefined,

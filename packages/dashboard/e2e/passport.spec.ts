@@ -38,6 +38,7 @@ test("1017K account menu clears legacy storage and signs out", async ({
 	);
 	await page.goto("/");
 	await page.getByRole("button", { name: "passport-admin" }).click();
+	await expect(page.getByText("Permission group · admin")).toBeVisible();
 	await expect(page.getByText("Manage account")).toBeVisible();
 	expect(
 		await page.evaluate(() =>
@@ -48,7 +49,10 @@ test("1017K account menu clears legacy storage and signs out", async ({
 	await expect(page).toHaveURL(/\/signed-out$/);
 });
 
-test("1017K user sees only granted file actions", async ({ page, request }) => {
+test("1017K user group sees ordinary file actions and no share administration", async ({
+	page,
+	request,
+}) => {
 	const filename = "passport-permissions.txt";
 	await uploadFile(request, filename, "permission test");
 	try {
@@ -59,7 +63,13 @@ test("1017K user sees only granted file actions", async ({ page, request }) => {
 				type: "1017k",
 				username: "passport-user",
 				role: "user",
-				permissions: ["files.read"],
+				permissions: [
+					"files.read",
+					"files.write",
+					"files.delete",
+					"files.metadata",
+					"files.share",
+				],
 			};
 			await route.fulfill({ response, json: data });
 		});
@@ -67,10 +77,12 @@ test("1017K user sees only granted file actions", async ({ page, request }) => {
 		await expect(
 			page.getByRole("cell", { name: filename, exact: true }),
 		).toBeVisible();
-		await expect(page.getByRole("button", { name: "Read only" })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Read only" })).toHaveCount(
+			0,
+		);
 		await expect(
 			page.getByRole("button", { name: "New", exact: true }),
-		).toHaveCount(0);
+		).toBeVisible();
 		await expect(
 			page.getByRole("button", { name: "Manage Shares" }),
 		).toHaveCount(0);
@@ -86,7 +98,7 @@ test("1017K user sees only granted file actions", async ({ page, request }) => {
 			"Create Share Link",
 			"Delete",
 		]) {
-			await expect(menu.getByText(action, { exact: true })).toHaveCount(0);
+			await expect(menu.getByText(action, { exact: true })).toBeVisible();
 		}
 		await menu.getByText("Open", { exact: true }).click();
 		await expect(
@@ -94,7 +106,7 @@ test("1017K user sees only granted file actions", async ({ page, request }) => {
 		).toBeVisible();
 		await expect(
 			page.getByRole("button", { name: "edit", exact: true }),
-		).toHaveCount(0);
+		).toBeVisible();
 	} finally {
 		await deleteObject(request, filename);
 	}

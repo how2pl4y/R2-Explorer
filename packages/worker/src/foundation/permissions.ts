@@ -10,6 +10,27 @@ export type Permission =
 	| "files.share"
 	| "shares.manage";
 
+const userPermissions: Permission[] = [
+	"files.read",
+	"files.write",
+	"files.delete",
+	"files.metadata",
+	"files.share",
+];
+
+// Standard 1017K groups are the source of application authorization.
+// The center's optional detailed permissions do not affect these groups.
+export function permissionsForGroup(role: string): Permission[] {
+	switch (role) {
+		case "admin":
+			return [...userPermissions, "shares.manage"];
+		case "user":
+			return [...userPermissions];
+		default:
+			return [];
+	}
+}
+
 export function withPermissions(
 	Endpoint: typeof OpenAPIRoute,
 	...permissions: Permission[]
@@ -19,11 +40,7 @@ export function withPermissions(
 			const c = args[0] as AppContext;
 			if (c.get("config").auth1017k) {
 				const granted = c.get("authentication_permissions") ?? [];
-				if (
-					!permissions.every((permission) => granted.includes(permission)) ||
-					(permissions.includes("shares.manage") &&
-						c.get("authentication_role") !== "admin")
-				) {
+				if (!permissions.every((permission) => granted.includes(permission))) {
 					return c.json({ ok: false, error: { code: "forbidden" } }, 403);
 				}
 			}

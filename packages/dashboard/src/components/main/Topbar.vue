@@ -13,7 +13,7 @@
       <q-item v-if="mainStore.auth.role">
         <q-item-section>
           <q-item-label>{{ mainStore.auth.role === 'admin' ? 'Administrator' : 'User' }}</q-item-label>
-          <q-item-label caption>{{ mainStore.auth.permissions?.join(', ') || 'No permissions' }}</q-item-label>
+          <q-item-label caption>Permission group · {{ mainStore.auth.role }}</q-item-label>
         </q-item-section>
       </q-item>
       <q-item clickable tag="a" href="/auth/account">

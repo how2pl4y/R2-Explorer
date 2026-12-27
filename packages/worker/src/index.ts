@@ -10,7 +10,7 @@ import { cors } from "hono/cors";
 import { z } from "zod";
 import { AuthError, create1017Key } from "../vendor/1017k/1017k.js";
 import { readOnlyMiddleware } from "./foundation/middlewares/readonly";
-import { withPermissions } from "./foundation/permissions";
+import { permissionsForGroup, withPermissions } from "./foundation/permissions";
 import { settings } from "./foundation/settings";
 import { CopyObject } from "./modules/buckets/copyObject";
 import { CreateFolder } from "./modules/buckets/createFolder";
@@ -72,7 +72,12 @@ export function R2Explorer(config?: R2ExplorerConfig) {
 			const request = c.req.raw;
 			const path = new URL(request.url).pathname;
 			// Public share links retain their existing password and expiry checks.
-			if (path.startsWith("/share/")) return next();
+			if (
+				/^\/share\/[^/]+$/.test(path) &&
+				["GET", "HEAD"].includes(request.method)
+			) {
+				return next();
+			}
 
 			let key: ReturnType<typeof create1017Key>;
 			try {
@@ -98,10 +103,8 @@ export function R2Explorer(config?: R2ExplorerConfig) {
 				mode: isApi ? "api" : "page",
 			});
 			if (!guard.ok) return guard.response;
-			if (
-				!["admin", "user"].includes(guard.user.role) ||
-				!key.hasPermission(guard.user, "files.read")
-			) {
+			const permissions = permissionsForGroup(guard.user.role);
+			if (!permissions.includes("files.read")) {
 				return key.errorResponse(new AuthError("forbidden"));
 			}
 			if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) {
@@ -121,7 +124,7 @@ export function R2Explorer(config?: R2ExplorerConfig) {
 			c.set("authentication_type", "1017k");
 			c.set("authentication_username", guard.user.username);
 			c.set("authentication_role", guard.user.role);
-			c.set("authentication_permissions", guard.user.permissions);
+			c.set("authentication_permissions", permissions);
 			await next();
 			c.header("Cache-Control", "private, no-store");
 		});

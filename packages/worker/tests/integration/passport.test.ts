@@ -13,7 +13,7 @@ const allPermissions = [
 	"files.share",
 	"shares.manage",
 ];
-function setup(role = "admin", permissions = allPermissions, readonly = false) {
+function setup(role = "admin", permissions: string[] = [], readonly = false) {
 	const bindings = {
 		...env,
 		APP_ID: "r2-explorer",
@@ -68,36 +68,59 @@ describe("1017K application access", () => {
 		expect(old.status).toBe(401);
 		expect((await fetch("/signed-out")).status).toBe(200);
 	});
-	it("requires a recognized role, read permission and CSRF for writes", async () => {
+	it("requires a recognized group and CSRF for writes", async () => {
 		const { fetch, bindings, request } = setup();
 		const headers = { Cookie: cookie };
-		expect(
-			(await setup("reader").fetch("/api/server/config", { headers })).status,
-		).toBe(403);
-		expect(
-			(await setup("admin", []).fetch("/api/server/config", { headers }))
-				.status,
-		).toBe(403);
-		const configResponse = await setup("user", ["files.read"]).fetch(
-			"/api/server/config",
-			{ headers },
-		);
+		for (const group of ["guest", "reader", "Admin", "constructor"]) {
+			expect(
+				(
+					await setup(group, allPermissions).fetch("/api/server/config", {
+						headers,
+					})
+				).status,
+			).toBe(403);
+			expect((await setup(group).fetch("/", { headers })).status).toBe(403);
+		}
+		const configResponse = await setup("user").fetch("/api/server/config", {
+			headers,
+		});
 		expect(configResponse.status).toBe(200);
 		expect(await configResponse.json()).toMatchObject({
 			auth: {
 				type: "1017k",
 				username: "test",
 				role: "user",
-				permissions: ["files.read"],
+				permissions: allPermissions.slice(0, -1),
 			},
 		});
-		expect((await fetch("/api/server/config", { headers })).status).toBe(200);
+		const adminConfig = await fetch("/api/server/config", { headers });
+		expect(adminConfig.status).toBe(200);
+		expect(await adminConfig.json()).toMatchObject({
+			auth: { role: "admin", permissions: allPermissions },
+		});
 		expect((await fetch("/", { headers })).status).toBe(200);
 		const path = "/api/buckets/MY_TEST_BUCKET_1/folder";
 		expect((await fetch(path, { method: "POST", headers })).status).toBe(403);
 		const csrf = await create1017Key(bindings).getCsrfToken(
 			request("/", { headers }),
 		);
+		for (const [requestOrigin, token] of [
+			[origin, "incorrect"],
+			["https://other.example.com", csrf],
+		]) {
+			expect(
+				(
+					await fetch(path, {
+						method: "POST",
+						headers: {
+							...headers,
+							Origin: requestOrigin,
+							"X-CSRF-Token": token,
+						},
+					})
+				).status,
+			).toBe(403);
+		}
 		const response = await fetch(path, {
 			method: "POST",
 			headers: {
@@ -110,31 +133,29 @@ describe("1017K application access", () => {
 		});
 		expect(response.status).toBe(200);
 	});
-	it("enforces separate permissions on every mutation and admin-only share management", async () => {
+	it("maps ordinary file operations to user and share management to admin", async () => {
 		const bucket = "MY_TEST_BUCKET_1";
 		const base = `/api/buckets/${bucket}`;
 		const key = btoa("permission-test.txt");
 		await env.MY_TEST_BUCKET_1.put("permission-test.txt", "contents");
-		const reader = setup("user", ["files.read"]);
+		const user = setup("user", ["shares.manage"]);
 		const headers = {
 			Cookie: cookie,
 			Origin: origin,
-			"X-CSRF-Token": await create1017Key(reader.bindings).getCsrfToken(
-				reader.request("/", { headers: { Cookie: cookie } }),
+			"X-CSRF-Token": await create1017Key(user.bindings).getCsrfToken(
+				user.request("/", { headers: { Cookie: cookie } }),
 			),
 			"Content-Type": "application/json",
 		};
-		expect((await reader.fetch(base, { headers })).status).toBe(200);
-		const download = await reader.fetch(`${base}/${key}`, { headers });
+		expect((await user.fetch(base, { headers })).status).toBe(200);
+		const download = await user.fetch(`${base}/${key}`, { headers });
 		expect(download.status).toBe(200);
 		expect(await download.text()).toBe("contents");
 		expect(
-			(await reader.fetch(`${base}/${key}`, { method: "HEAD", headers }))
-				.status,
+			(await user.fetch(`${base}/${key}`, { method: "HEAD", headers })).status,
 		).toBe(200);
-		expect((await reader.fetch(`${base}/shares`, { headers })).status).toBe(
-			403,
-		);
+		expect((await user.fetch(`${base}/shares`, { headers })).status).toBe(403);
+		const guest = setup("guest", allPermissions);
 		for (const suffix of [
 			"/folder",
 			"/upload",
@@ -148,11 +169,11 @@ describe("1017K application access", () => {
 			`/${key}/share`,
 		]) {
 			expect(
-				(await reader.fetch(base + suffix, { method: "POST", headers })).status,
+				(await guest.fetch(base + suffix, { method: "POST", headers })).status,
 				suffix,
 			).toBe(403);
 		}
-		const writer = setup("user", ["files.read", "files.write"]);
+		const writer = setup("user");
 		expect(
 			(
 				await writer.fetch(`${base}/folder`, {
@@ -162,30 +183,7 @@ describe("1017K application access", () => {
 				})
 			).status,
 		).toBe(200);
-		for (const suffix of ["/delete", "/move", `/${key}`, `/${key}/share`]) {
-			expect(
-				(await writer.fetch(base + suffix, { method: "POST", headers })).status,
-				suffix,
-			).toBe(403);
-		}
-		const restrictedAdmin = setup("admin", ["files.read"]);
-		expect(
-			(
-				await restrictedAdmin.fetch(`${base}/delete`, {
-					method: "POST",
-					headers,
-				})
-			).status,
-		).toBe(403);
-		const sharer = setup("user", [
-			"files.read",
-			"files.share",
-			"shares.manage",
-		]);
-		expect((await sharer.fetch(`${base}/shares`, { headers })).status).toBe(
-			403,
-		);
-		const share = await sharer.fetch(`${base}/${key}/share`, {
+		const share = await writer.fetch(`${base}/${key}/share`, {
 			method: "POST",
 			headers,
 			body: "{}",
@@ -194,13 +192,13 @@ describe("1017K application access", () => {
 		const { shareId } = await share.json<{ shareId: string }>();
 		expect(
 			(
-				await sharer.fetch(`${base}/share/${shareId}`, {
+				await user.fetch(`${base}/share/${shareId}`, {
 					method: "DELETE",
 					headers,
 				})
 			).status,
 		).toBe(403);
-		const admin = setup("admin", ["files.read", "shares.manage"]);
+		const admin = setup("admin");
 		expect((await admin.fetch(`${base}/shares`, { headers })).status).toBe(200);
 		expect(
 			(
@@ -210,20 +208,61 @@ describe("1017K application access", () => {
 				})
 			).status,
 		).toBe(200);
-		const readonly = setup("admin", allPermissions, true);
+		expect(
+			(
+				await writer.fetch(`${base}/${key}`, {
+					method: "POST",
+					headers,
+					body: JSON.stringify({
+						customMetadata: { group: "user" },
+						httpMetadata: {},
+					}),
+				})
+			).status,
+		).toBe(200);
+		expect(
+			(await env.MY_TEST_BUCKET_1.head("permission-test.txt"))?.customMetadata,
+		).toEqual({ group: "user" });
+		expect(
+			(
+				await writer.fetch(`${base}/delete`, {
+					method: "POST",
+					headers,
+					body: JSON.stringify({ key }),
+				})
+			).status,
+		).toBe(200);
+		expect(await env.MY_TEST_BUCKET_1.head("permission-test.txt")).toBeNull();
+		const readonly = setup("admin", [], true);
 		expect(
 			(await readonly.fetch(`${base}/folder`, { method: "POST", headers }))
 				.status,
 		).toBe(401);
 	});
+	it("fails closed when authorization is revoked, the session expires or the center fails", async () => {
+		const { fetch, bindings } = setup();
+		const headers = { Cookie: cookie };
+		const path = "/api/server/config";
+		expect((await fetch(path, { headers })).status).toBe(200);
+		const verifySession = bindings.AUTH.verifySession;
+		for (const [code, status] of [
+			["forbidden", 403],
+			["unauthenticated", 401],
+			["unavailable", 503],
+		] as const) {
+			Object.assign(bindings.AUTH, {
+				verifySession: async () => ({
+					ok: false,
+					error: { code, message: code },
+				}),
+			});
+			expect((await fetch(path, { headers })).status).toBe(status);
+		}
+		Object.assign(bindings.AUTH, { verifySession });
+		expect((await fetch(path, { headers })).status).toBe(200);
+	});
 	it("blocks direct access to share metadata through file endpoints", async () => {
-		const { fetch, bindings, request } = setup("user", [
-			"files.read",
-			"files.write",
-			"files.delete",
-			"files.metadata",
-			"files.share",
-		]);
+		const { fetch, bindings, request } = setup("user");
 		const base = "/api/buckets/MY_TEST_BUCKET_1";
 		const objectKey = ".r2-explorer/sharable-links/secret.json";
 		await env.MY_TEST_BUCKET_1.put(objectKey, "{}");
@@ -272,5 +311,13 @@ describe("1017K application access", () => {
 	});
 	it("keeps public share lookup outside the application login", async () => {
 		expect((await setup().fetch("/share/nonexistent")).status).toBe(404);
+		expect(
+			(
+				await setup("guest").fetch("/share/nonexistent", {
+					headers: { Cookie: cookie },
+				})
+			).status,
+		).toBe(404);
+		expect((await setup().fetch("/share/nonexistent/nested")).status).toBe(401);
 	});
 });
