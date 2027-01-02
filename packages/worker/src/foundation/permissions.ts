@@ -31,6 +31,15 @@ export function permissionsForGroup(role: string): Permission[] {
 	}
 }
 
+export function canAccessBucket(c: AppContext, name: string) {
+	const role = c.get("authentication_role");
+	return (
+		!c.get("config").auth1017k ||
+		role === "admin" ||
+		(role === "user" && name === "public")
+	);
+}
+
 export function withPermissions(
 	Endpoint: typeof OpenAPIRoute,
 	...permissions: Permission[]

@@ -10,7 +10,11 @@ import { cors } from "hono/cors";
 import { z } from "zod";
 import { AuthError, create1017Key } from "../vendor/1017k/1017k.js";
 import { readOnlyMiddleware } from "./foundation/middlewares/readonly";
-import { permissionsForGroup, withPermissions } from "./foundation/permissions";
+import {
+	canAccessBucket,
+	permissionsForGroup,
+	withPermissions,
+} from "./foundation/permissions";
 import { settings } from "./foundation/settings";
 import { CopyObject } from "./modules/buckets/copyObject";
 import { CreateFolder } from "./modules/buckets/createFolder";
@@ -113,6 +117,16 @@ export function R2Explorer(config?: R2ExplorerConfig) {
 				}
 			}
 			if (!isApi && ["GET", "HEAD"].includes(request.method)) {
+				// Old dashboard bookmarks should open the renamed bucket. Never redirect writes.
+				if (
+					/^\/(?:storage\/0xyr|0xyr\/(?:files|email))(?:\/|$)/.test(path) &&
+					!Object.hasOwn(c.env, "0xyr") &&
+					Object.hasOwn(c.env, "public")
+				) {
+					const url = new URL(request.url);
+					url.pathname = path.replace("0xyr", "public");
+					return c.redirect(url.toString(), 302);
+				}
 				const response = await c.env.ASSETS.fetch(request);
 				const headers = new Headers(response.headers);
 				headers.set("Cache-Control", "private, no-store");
@@ -127,6 +141,20 @@ export function R2Explorer(config?: R2ExplorerConfig) {
 			c.set("authentication_permissions", permissions);
 			await next();
 			c.header("Cache-Control", "private, no-store");
+		});
+	}
+
+	if (config.auth1017k) {
+		app.use("/api/buckets/:bucket/*", async (c, next) => {
+			const name = c.req.param("bucket");
+			if (!canAccessBucket(c, name))
+				return c.json({ ok: false, error: { code: "forbidden" } }, 403);
+			if (
+				!Object.hasOwn(c.env, name) ||
+				c.env[name]?.constructor.name !== "R2Bucket"
+			)
+				return c.json({ ok: false, error: { code: "bucket_not_found" } }, 404);
+			await next();
 		});
 	}
 

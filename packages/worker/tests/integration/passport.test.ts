@@ -16,6 +16,8 @@ const allPermissions = [
 function setup(role = "admin", permissions: string[] = [], readonly = false) {
 	const bindings = {
 		...env,
+		public: env.MY_TEST_BUCKET_1,
+		how2pl4y: env.MY_TEST_BUCKET_2,
 		APP_ID: "r2-explorer",
 		APP_ORIGIN: origin,
 		AUTH_ORIGIN: "https://key.example.com",
@@ -42,6 +44,7 @@ function setup(role = "admin", permissions: string[] = [], readonly = false) {
 	};
 	const app = R2Explorer({
 		auth1017k: true,
+		emailRouting: { targetBucket: "how2pl4y" },
 		readonly,
 		basicAuth: { username: "old", password: "old" },
 	});
@@ -133,8 +136,71 @@ describe("1017K application access", () => {
 		});
 		expect(response.status).toBe(200);
 	});
+	it("limits discovery, downloads and writes to allowed bindings", async () => {
+		const user = setup("user", allPermissions);
+		const admin = setup();
+		const guest = setup("guest", allPermissions);
+		const csrf = await user.fetch("/auth/csrf", {
+			headers: { Cookie: cookie },
+		});
+		const headers = {
+			Cookie: cookie,
+			Origin: origin,
+			"X-CSRF-Token": (await csrf.json<{ data: { csrfToken: string } }>()).data
+				.csrfToken,
+			"Content-Type": "application/octet-stream",
+		};
+		const config = await user.fetch("/api/server/config", { headers });
+		expect(await config.json()).toMatchObject({
+			buckets: [{ name: "public" }],
+			config: { emailRouting: false },
+		});
+		const page = await user.fetch("/0xyr/files/dir?view=1", { headers });
+		expect(page.headers.get("Location")).toBe(
+			`${origin}/public/files/dir?view=1`,
+		);
+		const key = btoa("edit.txt");
+		for (const bucket of ["public", "how2pl4y"]) {
+			const base = `/api/buckets/${bucket}`;
+			const upload = `${base}/upload?key=${encodeURIComponent(key)}`;
+			for (const client of bucket === "public" ? [guest] : [guest, user]) {
+				for (const suffix of ["", `/${key}`, `/${key}/head`])
+					expect((await client.fetch(base + suffix, { headers })).status).toBe(
+						403,
+					);
+				expect(
+					(
+						await client.fetch(upload, {
+							method: "POST",
+							headers,
+							body: "denied",
+						})
+					).status,
+				).toBe(403);
+				expect(
+					(
+						await client.fetch(`${base}/multipart/create`, {
+							method: "POST",
+							headers,
+						})
+					).status,
+				).toBe(403);
+			}
+			for (const client of bucket === "public" ? [admin, user] : [admin]) {
+				for (const body of ["first", "edited"]) {
+					expect(
+						(await client.fetch(upload, { method: "POST", headers, body }))
+							.status,
+					).toBe(200);
+					expect(
+						await (await client.fetch(`${base}/${key}`, { headers })).text(),
+					).toBe(body);
+				}
+			}
+		}
+	});
 	it("maps ordinary file operations to user and share management to admin", async () => {
-		const bucket = "MY_TEST_BUCKET_1";
+		const bucket = "public";
 		const base = `/api/buckets/${bucket}`;
 		const key = btoa("permission-test.txt");
 		await env.MY_TEST_BUCKET_1.put("permission-test.txt", "contents");
@@ -263,7 +329,7 @@ describe("1017K application access", () => {
 	});
 	it("blocks direct access to share metadata through file endpoints", async () => {
 		const { fetch, bindings, request } = setup("user");
-		const base = "/api/buckets/MY_TEST_BUCKET_1";
+		const base = "/api/buckets/public";
 		const objectKey = ".r2-explorer/sharable-links/secret.json";
 		await env.MY_TEST_BUCKET_1.put(objectKey, "{}");
 		const key = btoa(objectKey);
