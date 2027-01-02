@@ -117,16 +117,6 @@ export function R2Explorer(config?: R2ExplorerConfig) {
 				}
 			}
 			if (!isApi && ["GET", "HEAD"].includes(request.method)) {
-				// Old dashboard bookmarks should open the renamed bucket. Never redirect writes.
-				if (
-					/^\/(?:storage\/0xyr|0xyr\/(?:files|email))(?:\/|$)/.test(path) &&
-					!Object.hasOwn(c.env, "0xyr") &&
-					Object.hasOwn(c.env, "public")
-				) {
-					const url = new URL(request.url);
-					url.pathname = path.replace("0xyr", "public");
-					return c.redirect(url.toString(), 302);
-				}
 				const response = await c.env.ASSETS.fetch(request);
 				const headers = new Headers(response.headers);
 				headers.set("Cache-Control", "private, no-store");

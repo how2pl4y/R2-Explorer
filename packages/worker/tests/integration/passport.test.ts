@@ -156,9 +156,8 @@ describe("1017K application access", () => {
 			config: { emailRouting: false },
 		});
 		const page = await user.fetch("/0xyr/files/dir?view=1", { headers });
-		expect(page.headers.get("Location")).toBe(
-			`${origin}/public/files/dir?view=1`,
-		);
+		expect(page.status).toBe(200);
+		expect(page.headers.has("Location")).toBe(false);
 		const key = btoa("edit.txt");
 		for (const bucket of ["public", "how2pl4y"]) {
 			const base = `/api/buckets/${bucket}`;
